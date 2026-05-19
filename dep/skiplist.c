@@ -218,16 +218,8 @@ m_zskiplistNode *m_zslUpdateScore(m_zskiplist *zsl, long long  curscore, RedisMo
      * 但是此种方式会造成一定的性能损失，具体要根据压测结果决定是否进一步优化
      */
     if(!x || curscore != x->score || RedisModule_StringCompare(x->member, member) != 0) {
-        if(!x) {
-            RedisModule_RetainString(NULL, member);
-            return m_zslInsert(zsl, newscore, member);
-        } else {
-            m_zslDeleteNode(zsl, x, update);
-            m_zskiplistNode *newnode = m_zslInsert(zsl, newscore, x->member);
-            x->member = NULL;
-            m_zslFreeNode(x);
-            return newnode;
-        }
+        RedisModule_RetainString(NULL, member);
+        return m_zslInsert(zsl, newscore, member);
     }
 
     /* If the node, after the score update, would be still exactly

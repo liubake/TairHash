@@ -35,23 +35,6 @@ void update(RedisModuleCtx *ctx, int dbid, RedisModuleString *key, tairHashObj *
     REDISMODULE_NOT_USED(key);
     if (cur_expire != new_expire) {
         m_zslUpdateScore(obj->expire_index, cur_expire, field, new_expire);
-
-//        /*
-//         * 修复在元素过期前多次设置新的过期时间可能导致的崩溃问题 （skiplist.c 第215行）
-//         * 但是此种方式会造成一定的性能损失，具体要根据压测结果决定是否进一步优化
-//         */
-//        // 尝试删除旧节点  (修改后)
-//        m_zskiplistNode *old_node = NULL;
-//        m_zslDelete(obj->expire_index, cur_expire, field, &old_node);
-//        // 插入新节点
-//        if (old_node) {
-//            m_zslInsert(obj->expire_index, new_expire, old_node->member);
-//            old_node->member = NULL;
-//            m_zslFreeNode(old_node);
-//        } else {
-//            // 旧节点不存在,直接插入
-//            m_zslInsert(obj->expire_index, new_expire, takeAndRef(field));
-//        }
     }
 }
 
@@ -291,7 +274,6 @@ void passiveExpire(RedisModuleCtx *ctx, int dbid, RedisModuleString *key, int is
         }
 
         if (start_index) {
-            m_zslDeleteRangeByRank(tair_hash_obj->expire_index, 1, start_index);
             delEmptyTairHashIfNeeded(ctx, NULL, key, tair_hash_obj, is_sync);
         }
         RedisModule_CloseKey(real_key);
