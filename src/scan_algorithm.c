@@ -74,7 +74,9 @@ void activeExpire(RedisModuleCtx *ctx, int dbid, uint64_t keys_per_loop, int is_
 
                 RedisModuleCallReply *cursor_reply = RedisModule_CallReplyArrayElement(reply, 0);
                 Module_Assert(RedisModule_CallReplyType(cursor_reply) == REDISMODULE_REPLY_STRING);
-                Module_Assert(RedisModule_StringToLongLong(RedisModule_CreateStringFromCallReply(cursor_reply), &scan_cursor[dbid]) == REDISMODULE_OK);
+                RedisModuleString *cursor_str = RedisModule_CreateStringFromCallReply(cursor_reply);  
+                Module_Assert(RedisModule_StringToLongLong(cursor_str, &scan_cursor[dbid]) == REDISMODULE_OK);
+                RedisModule_FreeString(NULL, cursor_str);
 
                 RedisModuleCallReply *keys_reply = RedisModule_CallReplyArrayElement(reply, 1);
                 Module_Assert(RedisModule_CallReplyType(keys_reply) == REDISMODULE_REPLY_ARRAY);
@@ -90,6 +92,7 @@ void activeExpire(RedisModuleCtx *ctx, int dbid, uint64_t keys_per_loop, int is_
                        bugfix: https://github.com/redis/redis/commit/1833d008b3af8628835b5f082c5b4b1359557893 */
                     if (RedisModule_KeyType(real_key) == REDISMODULE_KEYTYPE_EMPTY) {
                         RedisModule_CloseKey(real_key);
+                        RedisModule_FreeString(NULL, key);
                         continue;
                     }
 
@@ -97,7 +100,11 @@ void activeExpire(RedisModuleCtx *ctx, int dbid, uint64_t keys_per_loop, int is_
                         tair_hash_obj = RedisModule_ModuleTypeGetValue(real_key);
                         if (tair_hash_obj->expire_index->length > 0) {
                             m_listAddNodeTail(keys, key);
+                        } else {
+                             RedisModule_FreeString(NULL, key);
                         }
+                    } else {
+                         RedisModule_FreeString(NULL, key);
                     }
                     RedisModule_CloseKey(real_key);
                 }
@@ -107,6 +114,7 @@ void activeExpire(RedisModuleCtx *ctx, int dbid, uint64_t keys_per_loop, int is_
                 /* impossible */
                 break;
         }
+        RedisModule_FreeCallReply(reply);
     }
 
     if (listLength(keys) == 0) {
@@ -127,6 +135,7 @@ void activeExpire(RedisModuleCtx *ctx, int dbid, uint64_t keys_per_loop, int is_
         } else {
             /* Note: redis scan may return dup key. */
             m_listDelNode(keys, node);
+            RedisModule_FreeString(NULL, key);
             RedisModule_CloseKey(real_key);
             continue;
         }
@@ -171,6 +180,7 @@ void activeExpire(RedisModuleCtx *ctx, int dbid, uint64_t keys_per_loop, int is_
             int type = RedisModule_KeyType(may_del_real_key);
             if (type == REDISMODULE_KEYTYPE_EMPTY) {
                 m_listDelNode(keys, node);
+                RedisModule_FreeString(NULL, key);
                 RedisModule_CloseKey(may_del_real_key);
                 RedisModule_CloseKey(real_key);
                 continue;
@@ -184,6 +194,7 @@ void activeExpire(RedisModuleCtx *ctx, int dbid, uint64_t keys_per_loop, int is_
         }
         RedisModule_CloseKey(real_key);
         m_listDelNode(keys, node);
+        RedisModule_FreeString(NULL, key);
     }
     m_listRelease(keys);
 }

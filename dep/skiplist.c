@@ -216,8 +216,9 @@ m_zskiplistNode *m_zslUpdateScore(m_zskiplist *zsl, long long  curscore, RedisMo
     /*
      * 修复在元素过期前多次设置新的过期时间可能导致的崩溃问题(assert 断言不通过)
      * 但是此种方式会造成一定的性能损失，具体要根据压测结果决定是否进一步优化
+     * 20260520 去除 curscore != x->score 判断，如果score（过期时间）不一致则直接用最新的覆盖
      */
-    if(!x || curscore != x->score || RedisModule_StringCompare(x->member, member) != 0) {
+    if(!x || RedisModule_StringCompare(x->member, member) != 0) {
         RedisModule_RetainString(NULL, member);
         return m_zslInsert(zsl, newscore, member);
     }
